@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>หน้าหลัก - ระบบบริหารจัดการสินค้าคงคลัง</title>
+    <link rel="stylesheet" href="/gb.css">
+    <base href="/">
+</head>
+<body>
+    <div class="header">
+        <h1>ระบบบริหารจัดการสินค้าคงคลัง</span></h1>
+        <div class="user-info">
+            ผู้ใช้งาน: Admin (admin)
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="welcome">
+            <h2>ยินดีต้อนรับเข้าสู่ระบบ</h2>
+            <p>กรุณาเลือกเมนูที่ต้องการใช้งาน</p>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-number" id="stat-customers">0</div>
+                <div class="stat-label">ลูกค้าทั้งหมด</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="stat-goods">0</div>
+                <div class="stat-label">รายการสินค้า</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="stat-orders">0</div>
+                <div class="stat-label">คำสั่งซื้อทั้งหมด</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="stat-pending">0</div>
+                <div class="stat-label">รอดำเนินการ</div>
+            </div>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-section">
+                <h3>1. ฐานข้อมูลอ้างอิง</h3>
+                <a href="product_form.html" class="menu-item">1.1 บันทึก/แก้ไข ข้อมูลสินค้า</a>
+                <a href="product.html" class="menu-item">1.2 ดูข้อมูลสินค้า</a>
+            </div>
+            
+            <div class="menu-section">
+                <h3>2. การทำงานประจำวัน</h3>
+                <a href="order_header.html" class="menu-item">2.1 เพิ่มคำสั่งซื้อใหม่</a>
+                <a href="order_detail.html" class="menu-item">2.2 บันทึก/แก้ไข รายละเอียดคำสั่งซื้อ</a>
+                <a href="process_morder.html" class="menu-item">2.3 การประมวลผลข้อมูลการสั่งสินค้า</a>
+            </div>
+            
+            <div class="menu-section">
+                <h3>3. รายงาน</h3>
+                <a href="report_pending.html" class="menu-item">3.1 รายงานคำสั่งซื้อรอดำเนินการ</a>
+            </div>
+            
+            <div class="menu-section logout-section">
+                <h3>4. อื่นๆ</h3>
+                <a href="https://www.google.com/?hl=th" class="menu-item logout-item" 
+                   onclick="alert('ออกจากระบบ')">
+                    4.1 ออกจากระบบโปรแกรม
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+<script>
+        async function loadDashboardStats() {
+            try {
+                // เรียก API ที่เราเพิ่งสร้าง
+                const response = await fetch('/api/dashboard-stats');
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const data = await response.json();
+                
+                // อัปเดตตัวเลขบนหน้าจอ
+                document.getElementById('stat-customers').innerText = data.customers || 0;
+                document.getElementById('stat-goods').innerText = data.goods || 0;
+                document.getElementById('stat-orders').innerText = data.orders || 0;
+                document.getElementById('stat-pending').innerText = data.pending || 0;
+            } catch (error) {
+                console.error('ไม่สามารถโหลดข้อมูลสถิติได้:', error);
+                // ถ้ามี Error จะยังคงแสดงเลข 0 ไว้ตามเดิม
+            }
+        }
+
+        // สั่งให้ทำงานทันทีเมื่อเปิดหน้านี้
+        window.addEventListener('DOMContentLoaded', loadDashboardStats);
+    </script>
+</body>
+</html>
+</html>

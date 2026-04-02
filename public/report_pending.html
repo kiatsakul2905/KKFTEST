@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>รายงานสินค้าที่ยังไม่ได้ส่ง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gb.css">
+<style>
+  /* สไตล์สำหรับหน้าจอปกติ */
+  tfoot td { font-weight: 600; background: #f9f0f0; border-top: 2px solid #c0392b; }
+
+  /* สไตล์สำหรับตอนกดพิมพ์ (Printer) แก้ปัญหาข้อมูลตกขอบ */
+  @media print {
+    /* บังคับพิมพ์แนวนอน และกำหนดขอบกระดาษ */
+    @page { size: landscape; margin: 1cm; }
+
+    /* ซ่อนส่วนที่ไม่ต้องการให้แสดงตอนพิมพ์ */
+    .no-print { display: none !important; }
+
+    /* เคลียร์พื้นหลังและปลดล็อกการซ่อนข้อมูล (overflow) */
+    body, .container, .panel, .panel-body { 
+      background: #fff !important; 
+      box-shadow: none !important; 
+      border: none !important; 
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important; 
+    }
+
+    /* จัดระเบียบตารางและลดขนาดตัวอักษรลงนิดหน่อยเพื่อให้พอดีหน้ากระดาษ */
+    table { width: 100% !important; border-collapse: collapse !important; }
+    th, td { 
+      font-size: 12px !important; 
+      padding: 4px 6px !important; 
+      border: 1px solid #ccc !important; /* เพิ่มเส้นขอบตารางตอนพิมพ์ให้ชัดขึ้น */
+    }
+    .sub-header { font-size: 10px !important; }
+
+    /* ป้องกันตารางขาดครึ่งบรรทัดตอนขึ้นหน้าใหม่ */
+    tr { page-break-inside: avoid !important; }
+    thead { display: table-header-group !important; }
+    tfoot { display: table-footer-group !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<div class="header no-print">
+  <h1><span class="neon-badge">KKF</span>ระบบสั่งซื้อสินค้า</h1>
+  <div style="font-size:13px;color:#888;">รายงาน</div>
+</div>
+
+<div class="container">
+  <div id="alertBox" style="display:none;"></div>
+
+  <div class="panel no-print">
+    <div class="panel-title">รายงานแสดงข้อมูลที่ครบกำหนดส่งสินค้าแล้วยังไม่ได้ส่งสินค้า</div>
+    <div class="panel-body">
+      <div class="form-row">
+        <span class="form-label" style="min-width:130px;">วันที่กำหนดส่งตามแผน :</span>
+        <input type="date" id="dateFrom" class="form-input" style="width:160px;">
+        <span style="font-size:12px;color:#888;">(เก็บค่าในตัวแปร gdoc_date1)</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label" style="min-width:130px;">ถึงวันที่ :</span>
+        <input type="date" id="dateTo" class="form-input" style="width:160px;">
+        <span style="font-size:12px;color:#888;">(เก็บค่าในตัวแปร gdoc_date2)</span>
+      </div>
+      <div class="btn-row" style="justify-content:flex-start;padding-left:140px;">
+        <button class="btn btn-primary" onclick="loadReport()">แสดง</button>
+        <button class="btn-exit" onclick="window.location.href='index.html'">ออก</button>
+      </div>
+
+      <div style="margin-top:16px;padding:12px;background:#fffbf0;border:1px solid #f0d090;border-radius:4px;font-size:12px;color:#7f5a00;line-height:1.9;">
+        <strong>Query ที่ใช้:</strong><br>
+        select * from h_order, d_order<br>
+        where h_order.order_no = d_order.order_no<br>
+        and d_order.ord_date &gt;= gdoc_date1<br>
+        and d_order.ord_date &lt;= gdoc_date2<br>
+        and d_order.fin_date IS NULL
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="resultPanel" style="display:none;">
+    <div class="panel-title" id="reportTitle">รายงานสินค้าที่ยังไม่ได้ส่ง</div>
+    <div class="panel-body" style="padding:16px 20px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50px;text-align:center;">ลำดับ</th>
+            <th>รายละเอียดลูกค้า</th>
+            <th>รายละเอียดสินค้า</th>
+            <th style="text-align:center;">วันที่สั่ง</th>
+            <th style="text-align:center;">เลขที่สั่ง</th>
+            <th style="text-align:center;">วันกำหนดส่ง</th>
+            <th style="text-align:right;">จำนวน</th>
+            <th style="text-align:right;">ราคา/หน่วย</th>
+            <th style="text-align:right;">ราคารวม</th>
+          </tr>
+          <tr>
+            <th class="sub-header"></th>
+            <th class="sub-header" style="font-size:11px;">Show รหัสลูกค้า ← ชื่อลูกค้า<br>โดยดึงข้อมูลจาก Cus_name</th>
+            <th class="sub-header" style="font-size:11px;">Show รหัสสินค้า ← รายละเอียด<br>โดยดึงข้อมูลจาก Goods_name</th>
+            <th class="sub-header" style="text-align:center;font-size:11px;">doc_date</th>
+            <th class="sub-header" style="text-align:center;font-size:11px;">Order_no</th>
+            <th class="sub-header" style="text-align:center;font-size:11px;">ord_date</th>
+            <th class="sub-header" style="text-align:right;font-size:11px;">amount</th>
+            <th class="sub-header" style="text-align:right;font-size:11px;">UNIT_COST</th>
+            <th class="sub-header" style="text-align:right;font-size:11px;">TOT_PRC</th>
+          </tr>
+        </thead>
+        <tbody id="reportBody">
+          <tr class="empty-row"><td colspan="9">ยังไม่มีข้อมูล กดปุ่ม "แสดง" เพื่อค้นหา</td></tr>
+        </tbody>
+        <tfoot id="reportFoot" style="display:none;">
+          <tr>
+            <td colspan="6" style="text-align:right;">รวมทั้งหมด</td>
+            <td id="footAmt" style="text-align:right;"></td>
+            <td></td>
+            <td id="footTot" style="text-align:right;"></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="btn-row no-print">
+        <button class="btn btn-save" onclick="window.print()" id="btnPrint" style="display:none;">พิมพ์</button>
+        <button class="btn btn-exit" onclick="window.location.href='index.html'">ออก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+
+// Default date range: first day of current month → today
+const today = new Date();
+const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+document.getElementById('dateFrom').value = firstDay.toISOString().slice(0,10);
+document.getElementById('dateTo').value = today.toISOString().slice(0,10);
+
+async function loadReport() {
+  const d1 = document.getElementById('dateFrom').value;
+  const d2 = document.getElementById('dateTo').value;
+  if (!d1 || !d2) { showAlert('error', 'กรุณาระบุช่วงวันที่'); return; }
+  if (d1 > d2) { showAlert('error', 'วันเริ่มต้นต้องไม่มากกว่าวันสิ้นสุด'); return; }
+
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/report/pending?date_from=${d1}&date_to=${d2}`);
+    const rows = await res.json();
+    renderReport(rows, d1, d2);
+  } catch(e) {
+    showAlert('error', 'โหลดรายงานไม่ได้: ' + e.message);
+  }
+  showLoading(false);
+}
+
+function renderReport(rows, d1, d2) {
+  const panel = document.getElementById('resultPanel');
+  const title = document.getElementById('reportTitle');
+  title.textContent = `รายงานสินค้าที่ครบกำหนดส่งแต่ยังไม่ได้ส่ง  ระหว่าง ${fmtDate(d1)} ถึง ${fmtDate(d2)}`;
+  panel.style.display = 'block';
+
+  const tb = document.getElementById('reportBody');
+  const foot = document.getElementById('reportFoot');
+
+  if (!rows.length) {
+    tb.innerHTML = '<tr class="empty-row"><td colspan="9">ไม่พบข้อมูลในช่วงวันที่ที่เลือก</td></tr>';
+    foot.style.display = 'none';
+    return;
+  }
+
+  let totalAmt = 0, totalTot = 0;
+  tb.innerHTML = rows.map((r, i) => {
+    totalAmt += parseFloat(r.amount || 0);
+    totalTot += parseFloat(r.tot_prc || 0);
+    return `<tr>
+      <td style="text-align:center;">${i+1}</td>
+      <td>${r.cus_id} - ${r.cus_name || ''}</td>
+      <td>${r.goods_id} - ${r.goods_name || ''}</td>
+      <td style="text-align:center;">${r.order_date ? fmtDate(r.order_date) : ''}</td>
+      <td style="text-align:center;">${r.order_no}</td>
+      <td style="text-align:center;">${r.ord_date ? fmtDate(r.ord_date) : ''}</td>
+      <td style="text-align:right;">${Number(r.amount).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td style="text-align:right;">${Number(r.cost_uni).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td style="text-align:right;">${Number(r.tot_prc).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('footAmt').textContent = totalAmt.toLocaleString('th-TH',{minimumFractionDigits:2});
+  document.getElementById('footTot').textContent = totalTot.toLocaleString('th-TH',{minimumFractionDigits:2});
+  foot.style.display = '';
+  document.getElementById('btnPrint').style.display = 'inline-block';
+  panel.scrollIntoView({ behavior: 'smooth' });
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('th-TH', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function showLoading(v) { document.getElementById('loading').classList.toggle('active', v); }
+function showAlert(type, msg) {
+  const box = document.getElementById('alertBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+</script>
+</body>
+</html>

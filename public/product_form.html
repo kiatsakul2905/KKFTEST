@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การบันทึก/แก้ไข ข้อมูลสินค้า</title>
+<link rel="stylesheet" href="gb.css">
+</head>
+<body onload="loadData()">
+
+<div class="panel">
+  <div class="panel-title">การบันทึก/แก้ไข ข้อมูลสินค้า</div>
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>รหัสสินค้า</th>
+        <th>รายละเอียด</th>
+        <th>ราคา/หน่วย</th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr class="empty-row"><td colspan="3">กำลังโหลดข้อมูล...</td></tr>
+    </tbody>
+  </table>
+  <div class="btn-row">
+    <button class="btn-add" onclick="addRow()">เพิ่ม</button>
+    <button class="btn-save" onclick="saveData()" style="background-color: #28a745; color: white;">บันทึกทั้งหมด</button>
+    <button class="btn-del" onclick="delRow()">ลบ</button>
+    <button class="btn-exit" onclick="exitForm()">ออก</button>
+  </div>
+</div>
+
+<script>
+  let rows = [];
+  let selected = null;
+  const API_URL = '/api/goods';
+
+  // 1. ดึงข้อมูลจากฐานข้อมูลมาแสดง
+  async function loadData() {
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      // แปลงชื่อคอลัมน์จาก DB ให้เข้ากับตัวแปรใน JS
+      rows = data.map(item => ({
+        code: item.goods_id,
+        detail: item.goods_name,
+        price: item.cost_unit,
+        isNew: false // เพื่อบอกว่าข้อมูลนี้มีใน DB อยู่แล้ว
+      }));
+      render();
+    } catch (err) {
+      alert('โหลดข้อมูลไม่สำเร็จ: ' + err.message);
+    }
+  }
+
+  function render() {
+    const tb = document.getElementById('tbody');
+    if (rows.length === 0) {
+      tb.innerHTML = '<tr class="empty-row"><td colspan="3">ยังไม่มีข้อมูล กดปุ่ม "เพิ่ม" เพื่อเพิ่มสินค้า</td></tr>';
+      return;
+    }
+    // เพิ่ม padding ให้ช่อง input คลิกง่ายขึ้น และเอา render() ออกจากการคลิกช่อง input
+    tb.innerHTML = rows.map((r, i) => `
+      <tr id="row-${i}" class="${selected === i ? 'selected' : ''}" onclick="selectRow(${i})" style="cursor:pointer;">
+        <td><input type="text" value="${r.code}" ${r.isNew ? '' : 'readonly'} oninput="rows[${i}].code=this.value" placeholder="รหัส" style="width:100%; padding:8px; box-sizing:border-box;" /></td>
+        <td><input type="text" value="${r.detail}" oninput="rows[${i}].detail=this.value" placeholder="รายละเอียด" style="width:100%; padding:8px; box-sizing:border-box;" /></td>
+        <td><input type="number" step="0.01" value="${r.price}" oninput="rows[${i}].price=this.value" placeholder="0.00" style="text-align:right; width:100%; padding:8px; box-sizing:border-box;" /></td>
+      </tr>
+    `).join('');
+  }
+
+  // 💡 โค้ดใหม่: ไฮไลท์แถวโดยไม่ทำลายช่อง Input เก่าทิ้ง
+  function selectRow(i) {
+    if (selected === i) return; // ถ้าคลิกแถวเดิมซ้ำ ไม่ต้องทำอะไร
+    selected = i;
+    
+    // ค้นหาแถวทั้งหมด แล้วสลับ class 'selected' แทนการ render ใหม่
+    const allRows = document.querySelectorAll('#tbody tr');
+    allRows.forEach((tr, index) => {
+      if (index === i) {
+        tr.classList.add('selected');
+      } else {
+        tr.classList.remove('selected');
+      }
+    });
+  }
+
+  function addRow() {
+    rows.push({ code: '', detail: '', price: '0.00', isNew: true });
+    selected = rows.length - 1;
+    render();
+  }
+
+  // 2. ฟังก์ชันบันทึกข้อมูลลงฐานข้อมูล
+  async function saveData() {
+    if (rows.length === 0) return;
+    
+    try {
+      for (const r of rows) {
+        if (!r.code || !r.detail) continue;
+
+        const payload = {
+          goods_id: r.code,
+          goods_name: r.detail,
+          cost_unit: parseFloat(r.price) || 0
+        };
+
+        if (r.isNew) {
+          // เพิ่มใหม่
+          await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } else {
+          // อัปเดตตัวเดิม
+          await fetch(`${API_URL}/${encodeURIComponent(r.code)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        }
+      }
+      alert('บันทึกข้อมูลเรียบร้อยแล้ว');
+      loadData(); // โหลดใหม่เพื่อให้สถานะ isNew หายไป
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการบันทึก: ' + err.message);
+    }
+  }
+
+  async function delRow() {
+    if (selected === null || rows.length === 0) {
+      alert('กรุณาเลือกแถวที่ต้องการลบก่อน');
+      return;
+    }
+
+    const target = rows[selected];
+    if (confirm(`ต้องการลบสินค้า [${target.code}]?`)) {
+      try {
+        if (!target.isNew) {
+          await fetch(`${API_URL}/${encodeURIComponent(target.code)}`, { method: 'DELETE' });
+        }
+        rows.splice(selected, 1);
+        selected = null;
+        render();
+      } catch (err) {
+        alert('ลบไม่สำเร็จ: ' + err.message);
+      }
+    }
+  }
+
+  function exitForm() {
+    if (confirm('ต้องการออกจากหน้านี้?')) {
+      window.location.href = 'index.html';
+    }
+  }
+</script>
+
+</body>
+</html>

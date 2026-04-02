@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การประมวลผลข้อมูลสั่งซื้อสินค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gb.css">
+<style>
+  .dialog-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+  }
+  .dialog-overlay.active { display: flex; }
+  .dialog-box {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    padding: 28px 32px;
+    width: 420px;
+    max-width: 95vw;
+  }
+  .dialog-box h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #c0392b;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #c0392b;
+  }
+  .result-box {
+    background: #eafaf1;
+    border: 1px solid #a9dfbf;
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: #1a5c35;
+    line-height: 2;
+    display: none;
+  }
+  .result-box.error-box {
+    background: #fdecea;
+    border-color: #f5c6c6;
+    color: #922b21;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<!-- Dialog overlay -->
+<div class="dialog-overlay" id="dialogOverlay">
+  <div class="dialog-box">
+    <h3>การประมวลผลข้อมูลสั่งซื้อสินค้า</h3>
+
+    <div class="form-row" style="margin-bottom:14px;">
+      <span class="form-label" style="min-width:140px;">ระหว่างวันที่ส่งสินค้า :</span>
+      <input type="date" id="dateFrom" class="form-input" style="width:155px;">
+    </div>
+    <div style="padding-left:14px;margin-bottom:4px;font-size:12px;color:#888;">เก็บตัวแปรไว้เป็น gdoc_date1</div>
+
+    <div class="form-row" style="margin-bottom:14px;margin-top:8px;">
+      <span class="form-label" style="min-width:140px;">ถึงวันที่ :</span>
+      <input type="date" id="dateTo" class="form-input" style="width:155px;">
+    </div>
+    <div style="padding-left:14px;margin-bottom:16px;font-size:12px;color:#888;">เก็บตัวแปรไว้เป็น gdoc_date2</div>
+
+    <div class="btn-row" style="justify-content:center;border:none;margin-top:4px;">
+      <button class="btn btn-primary" onclick="runProcess()">ตกลง</button>
+      <button class="btn btn-cancel" onclick="closeDialog()">ยกเลิก</button>
+    </div>
+
+    <div id="resultBox" class="result-box"></div>
+  </div>
+</div>
+
+<div class="header">
+  <h1><span class="neon-badge">KKF</span>ระบบสั่งซื้อสินค้า</h1>
+</div>
+
+<div class="container">
+  <div id="alertBox" style="display:none;"></div>
+
+  <div class="panel">
+    <div class="panel-title">การประมวลผลข้อมูลสั่งซื้อสินค้า</div>
+    <div class="panel-body">
+
+      <div style="background:#f9f9f9;border:1px solid #e0d0d0;border-radius:6px;padding:18px 20px;margin-bottom:20px;">
+        <p style="font-size:13px;color:#555;margin-bottom:14px;font-weight:600;">ขั้นตอนการทำงาน</p>
+        <ol style="font-size:13px;color:#555;padding-left:20px;line-height:2.2;">
+          <li>เลือกช่วงวันที่ที่ต้องการประมวลผล</li>
+          <li>ระบบจะดึงข้อมูลจาก <strong>H_Order</strong> และ <strong>D_Order</strong> ตาม Fin_date ที่ระบุ</li>
+          <li>ลบข้อมูลเดิมในตาราง M_Order ที่ตรงกับช่วงวันที่</li>
+          <li>Insert ข้อมูลที่ประมวลผลแล้วเข้า <strong>M_Order</strong></li>
+          <li>ลบข้อมูลออกจาก H_Order และ D_Order</li>
+        </ol>
+      </div>
+
+      <div style="background:#fffbf0;border:1px solid #f0d090;border-radius:6px;padding:14px 16px;margin-bottom:20px;font-size:12px;color:#7f5a00;line-height:2.2;">
+        <strong>Query ที่ใช้ดึงข้อมูล:</strong><br>
+        SELECT * FROM h_order<br>
+        WHERE Fin_date &gt;= gdoc_date1<br>
+        AND Fin_date &lt;= gdoc_date2<br>
+        <br>
+        <strong>หมายเหตุ:</strong> เมื่อประมวลผลเสร็จแล้ว ให้ลบข้อมูลที่ถูกประมวลออกจาก Table H_Order, D_Order<br>
+        โดย Table M_Order มี structure: Cus_id, Goods_id, Doc_date, Ord_date, Fin_date, Sys_date, Amount, Cost_tot
+      </div>
+
+      <div class="btn-row" style="justify-content:center;border:none;">
+        <button class="btn btn-primary" onclick="openDialog()" style="padding:10px 40px;font-size:14px;">
+          เริ่มการประมวลผล
+        </button>
+        <button class="btn btn-exit" onclick="window.location.href='index.html'" style="padding:10px 40px;font-size:14px;">
+          กลับหน้าหลัก
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+
+function openDialog() {
+  const today = new Date().toISOString().slice(0,10);
+  const firstDay = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10);
+  document.getElementById('dateFrom').value = firstDay;
+  document.getElementById('dateTo').value = today;
+  document.getElementById('resultBox').style.display = 'none';
+  document.getElementById('dialogOverlay').classList.add('active');
+}
+
+function closeDialog() {
+  document.getElementById('dialogOverlay').classList.remove('active');
+}
+
+async function runProcess() {
+  const d1 = document.getElementById('dateFrom').value;
+  const d2 = document.getElementById('dateTo').value;
+
+  if (!d1 || !d2) { showResult('error', 'กรุณาระบุช่วงวันที่ให้ครบถ้วน'); return; }
+  if (d1 > d2) { showResult('error', 'วันเริ่มต้นต้องไม่มากกว่าวันสิ้นสุด'); return; }
+
+  if (!confirm(`ยืนยันการประมวลผลข้อมูล\nระหว่างวันที่ ${fmtDate(d1)} ถึง ${fmtDate(d2)}\n\nข้อมูลใน H_Order และ D_Order จะถูกย้ายไป M_Order`)) return;
+
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/process/morder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date_from: d1, date_to: d2 })
+    });
+    const d = await res.json();
+
+    if (d.success) {
+      showResult('success',
+        `✓ ประมวลผลเรียบร้อย<br>` +
+        `&nbsp;&nbsp;— ย้ายข้อมูล ${d.rows_moved || 0} รายการเข้า M_Order<br>` +
+        `&nbsp;&nbsp;— ลบข้อมูลออกจาก D_Order ${d.deleted_detail || 0} รายการ<br>` +
+        `&nbsp;&nbsp;— ลบข้อมูลออกจาก H_Order ${d.deleted_header || 0} รายการ`
+      );
+    } else {
+      showResult('error', '✗ เกิดข้อผิดพลาด: ' + (d.error || 'Unknown error'));
+    }
+  } catch(e) {
+    showResult('error', '✗ เชื่อมต่อ API ไม่ได้: ' + e.message);
+  }
+  showLoading(false);
+}
+
+function showResult(type, msg) {
+  const box = document.getElementById('resultBox');
+  box.style.display = 'block';
+  box.className = 'result-box' + (type === 'error' ? ' error-box' : '');
+  box.innerHTML = msg;
+}
+
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString('th-TH', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function showLoading(v) { document.getElementById('loading').classList.toggle('active', v); }
+</script>
+</body>
+</html>

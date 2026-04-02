@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+
+# Coverage directory used by tools like istanbul
+coverage/
+
+# Build outputs
+dist/
+build/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+# 1. ไฟล์ความลับ / รหัสผ่าน (ห้ามหลุดเด็ดขาด!)
+
+.dev.vars
+
+# 2. ไฟล์ฐานข้อมูลจำลอง (ไม่ต้องเอาขึ้น Server)
+*.sql
+kkfdatabase.sql
+seed.sql
+
+# 3. โฟลเดอร์ระบบที่ใช้พื้นที่เยอะ (Server จะไปจัดการเอง)
+node_modules/
+.wrangler/
+dist/
+
+# 4. ไฟล์ระบบปฏิบัติการ
+.DS_Store
+Thumbs.db

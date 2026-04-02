@@ -1,0 +1,15 @@
+{
+  "name": "kkf-order",
+  "version": "1.0.0",
+  "description": "KKF Order Management System - Cloudflare Workers + Neon PostgreSQL",
+  "scripts": {
+    "dev": "wrangler pages dev",
+    "deploy": "wrangler pages deploy public/"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.80.0"
+  }
+}

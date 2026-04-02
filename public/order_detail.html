@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>บันทึก/แก้ไข รายการสินค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gb.css">
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<div class="header">
+  <h1><span class="neon-badge">KKF</span>ระบบสั่งซื้อสินค้า</h1>
+</div>
+
+<div class="container">
+  <div id="alertBox" style="display:none;"></div>
+
+  <div class="panel">
+    <div class="panel-title">การบันทึก/แก้ไข การสั่งซื้อสินค้า</div>
+    <div class="panel-body">
+      <div class="panel-status" id="statusBar">สถานะ : เพิ่มรายการส่วน Detail การรับคำสั่งซื้อสินค้า</div>
+
+      <!-- Header Info (readonly) -->
+      <div style="background:#fafafa;border:1px solid #f0e0e0;border-radius:6px;padding:12px 16px;margin-bottom:18px;">
+        <div class="form-row" style="margin-bottom:8px;">
+          <span class="form-label" style="min-width:80px;">รหัสลูกค้า :</span>
+          <input type="text" id="hCusId" class="form-input display" readonly style="width:100px;">
+          <span class="form-label" style="min-width:60px;">ชื่อลูกค้า :</span>
+          <input type="text" id="hCusName" class="form-input display" readonly style="flex:1;">
+          <span class="form-label" style="min-width:60px;">วันที่สั่ง :</span>
+          <input type="text" id="hOrderDate" class="form-input display" readonly style="width:130px;">
+          <span class="form-label" style="min-width:60px;">Order No :</span>
+          <input type="text" id="hOrderNo" class="form-input display" readonly style="width:80px;">
+        </div>
+      </div>
+
+      <p style="font-size:13px;color:#555;font-weight:600;margin-bottom:14px;">เพิ่มข้อมูล Detail</p>
+
+      <!-- Detail input form -->
+      <div id="detailForm" style="background:#fff8f5;border:1px solid #f5cba7;border-radius:6px;padding:14px 16px;margin-bottom:18px;">
+        <div class="form-row">
+          <span class="form-label">รหัสสินค้า :</span>
+          <input type="text" id="goodsId" class="form-input" placeholder="รหัสสินค้า" maxlength="10" style="width:130px;"
+            oninput="lookupGoods(this.value)">
+          <input type="text" id="goodsName" class="form-input display" placeholder="+++....+++ Display ชื่อสินค้า" readonly style="flex:1;">
+        </div>
+        <div class="form-row">
+          <span class="form-label">วันกำหนดส่ง :</span>
+          <input type="date" id="ordDate" class="form-input" style="width:160px;">
+          <span class="form-label" style="min-width:100px;">วันที่ส่งสินค้าจริง :</span>
+          <input type="date" id="finDate" class="form-input" style="width:160px;">
+          <span class="form-label" style="min-width:50px;">จน.สั่ง :</span>
+          <input type="number" id="amount" class="form-input" placeholder="0" min="0.01" max="9999999.99" style="width:110px;"
+            oninput="calcTotal()">
+        </div>
+        <div class="form-row">
+          <span class="form-label">ราคา/หน่วย :</span>
+          <input type="text" id="costUnit" class="form-input display" placeholder="#,##0.00" readonly style="width:130px;">
+          <span class="form-label" style="min-width:70px;">ราคารวม :</span>
+          <input type="text" id="totPrc" class="form-input display" placeholder="#,##0.00" readonly style="width:130px;">
+        </div>
+        <div class="form-row" style="margin-top:6px;">
+          <span class="form-label"></span>
+          <button class="btn btn-primary" id="btnSaveDetail" onclick="saveDetail()">เพิ่มรายการ</button>
+          <button class="btn btn-warning" id="btnCancelEdit" onclick="cancelEdit()" style="display:none;">ยกเลิกแก้ไข</button>
+          <span style="font-size:12px;color:#888;margin-left:10px;">เมื่อกดปุ่มเพิ่มให้ insert ข้อมูลเข้า Database และแสดงข้อมูลในตารางด้านล่าง</span>
+        </div>
+      </div>
+
+      <!-- Detail Table -->
+      <table>
+        <thead>
+          <tr>
+            <th>รหัสสินค้า</th>
+            <th>รายละเอียด</th>
+            <th>วันกำหนดส่ง</th>
+            <th>วันที่ส่งสินค้าจริง</th>
+            <th style="text-align:right;">จน.สั่ง</th>
+            <th style="text-align:right;">ราคา/หน่วย</th>
+            <th style="text-align:right;">ราคารวม</th>
+            <th style="text-align:center;">แก้ไข</th>
+            <th style="text-align:center;">ลบ</th>
+          </tr>
+        </thead>
+        <tbody id="detailList">
+          <tr class="empty-row"><td colspan="9">ยังไม่มีรายการสินค้า</td></tr>
+        </tbody>
+      </table>
+
+      <div class="btn-row">
+        <button class="btn btn-cancel" onclick="window.location.href='product.html'">กลับไปยังหน้าแสดงรายการสั่งซื้อสินค้า</button>
+        <button class="btn btn-exit" onclick="window.location.href='index.html'">กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+const params = new URLSearchParams(location.search);
+const ORDER_NO = parseInt(params.get('order_no'));
+const CUS_ID   = params.get('cus_id');
+const MODE     = params.get('mode'); // 'add' | 'edit'
+
+let editingGoodsId = null;
+
+async function init() {
+  // Update status
+  document.getElementById('statusBar').textContent =
+    'สถานะ : ' + (MODE === 'edit' ? 'แก้ไขส่วน Detail การรับคำสั่งซื้อสินค้า' : 'เพิ่มรายการส่วน Detail การรับคำสั่งซื้อสินค้า');
+
+  document.getElementById('hOrderNo').value = ORDER_NO;
+
+  showLoading(true);
+  // Load header info
+  try {
+    const res = await fetch(`${API}/orders/${ORDER_NO}/header`);
+    const d = await res.json();
+    document.getElementById('hCusId').value = d.cus_id || CUS_ID;
+    document.getElementById('hCusName').value = d.cus_name || '';
+    document.getElementById('hOrderDate').value = d.order_date ? formatDate(d.order_date) : '';
+  } catch(e) { document.getElementById('hCusId').value = CUS_ID; }
+
+  // Set default dates
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('ordDate').value = today;
+
+  await loadDetails();
+  showLoading(false);
+}
+
+async function loadDetails() {
+  try {
+    const res = await fetch(`${API}/orders/${ORDER_NO}/details`);
+    const rows = await res.json();
+    renderDetails(rows);
+  } catch(e) { showAlert('error', 'โหลดรายการไม่ได้: ' + e.message); }
+}
+
+function renderDetails(rows) {
+  const tb = document.getElementById('detailList');
+  if (!rows.length) {
+    tb.innerHTML = '<tr class="empty-row"><td colspan="9">ยังไม่มีรายการสินค้า</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(r => `<tr>
+    <td>${r.goods_id}</td>
+    <td>${r.goods_name||''}</td>
+    <td>${r.ord_date ? formatDate(r.ord_date) : ''}</td>
+    <td>${r.fin_date ? formatDate(r.fin_date) : ''}</td>
+    <td style="text-align:right;">${Number(r.amount).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    <td style="text-align:right;">${Number(r.cost_uni).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    <td style="text-align:right;">${Number(r.tot_prc).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+    <td style="text-align:center;"><a class="action-link" onclick="editDetail('${r.goods_id}')">แก้ไข</a></td>
+    <td style="text-align:center;"><a class="action-link del" onclick="deleteDetail('${r.goods_id}')">ลบ</a></td>
+  </tr>`).join('');
+}
+
+async function lookupGoods(id) {
+  document.getElementById('goodsName').value = '';
+  document.getElementById('costUnit').value = '';
+  document.getElementById('totPrc').value = '';
+  if (!id) return;
+  try {
+    const res = await fetch(`${API}/goods/${encodeURIComponent(id)}`);
+    const d = await res.json();
+    if (d.goods_name) {
+      document.getElementById('goodsName').value = d.goods_name;
+      document.getElementById('costUnit').value = Number(d.cost_unit).toLocaleString('th-TH',{minimumFractionDigits:2});
+      calcTotal();
+    }
+  } catch(e) {}
+}
+
+function calcTotal() {
+  const amt = parseFloat(document.getElementById('amount').value) || 0;
+  const rawCost = document.getElementById('costUnit').value.replace(/,/g,'');
+  const cost = parseFloat(rawCost) || 0;
+  const tot = amt * cost;
+  document.getElementById('totPrc').value = tot ? tot.toLocaleString('th-TH',{minimumFractionDigits:2}) : '';
+}
+
+async function saveDetail() {
+  const goodsId = document.getElementById('goodsId').value.trim();
+  const goodsName = document.getElementById('goodsName').value.trim();
+  const ordDate  = document.getElementById('ordDate').value;
+  const finDate  = document.getElementById('finDate').value;
+  const amount   = parseFloat(document.getElementById('amount').value);
+  const costUnit = parseFloat(document.getElementById('costUnit').value.replace(/,/g,''));
+
+  if (!goodsId) { showAlert('error', 'กรุณากรอกรหัสสินค้า'); return; }
+  if (!goodsName) { showAlert('error', 'ไม่พบรหัสสินค้า'); return; }
+  if (!ordDate) { showAlert('error', 'กรุณาระบุวันกำหนดส่ง'); return; }
+  if (isNaN(amount) || amount <= 0) { showAlert('error', 'จำนวนสั่งต้องมากกว่า 0'); return; }
+
+  const totPrc = amount * costUnit;
+  showLoading(true);
+
+  try {
+    let res;
+    if (editingGoodsId) {
+      res = await fetch(`${API}/orders/${ORDER_NO}/details/${encodeURIComponent(editingGoodsId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ord_date: ordDate, fin_date: finDate||null, amount, cost_uni: costUnit, tot_prc: totPrc })
+      });
+    } else {
+      res = await fetch(`${API}/orders/${ORDER_NO}/details`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goods_id: goodsId, ord_date: ordDate, fin_date: finDate||null, amount, cost_uni: costUnit, tot_prc: totPrc })
+      });
+    }
+    const d = await res.json();
+    if (d.success) {
+      showAlert('success', editingGoodsId ? 'แก้ไขรายการเรียบร้อย' : 'เพิ่มรายการเรียบร้อย');
+      cancelEdit();
+      await loadDetails();
+    } else {
+      showAlert('error', d.error || 'เกิดข้อผิดพลาด');
+    }
+  } catch(e) { showAlert('error', e.message); }
+  showLoading(false);
+}
+
+async function editDetail(goodsId) {
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/orders/${ORDER_NO}/details/${encodeURIComponent(goodsId)}`);
+    const r = await res.json();
+    editingGoodsId = goodsId;
+    document.getElementById('goodsId').value = r.goods_id;
+    document.getElementById('goodsId').readOnly = true;
+    document.getElementById('goodsName').value = r.goods_name || '';
+    document.getElementById('ordDate').value = r.ord_date ? r.ord_date.slice(0,10) : '';
+    document.getElementById('finDate').value = r.fin_date ? r.fin_date.slice(0,10) : '';
+    document.getElementById('amount').value = r.amount;
+    document.getElementById('costUnit').value = Number(r.cost_uni).toLocaleString('th-TH',{minimumFractionDigits:2});
+    document.getElementById('totPrc').value = Number(r.tot_prc).toLocaleString('th-TH',{minimumFractionDigits:2});
+    document.getElementById('btnSaveDetail').textContent = 'บันทึกข้อมูล';
+    document.getElementById('btnCancelEdit').style.display = 'inline-block';
+    document.getElementById('statusBar').textContent = 'สถานะ : แก้ไขรายการส่วน Detail การรับคำสั่งซื้อสินค้า';
+    document.getElementById('detailForm').scrollIntoView({ behavior: 'smooth' });
+  } catch(e) { showAlert('error', e.message); }
+  showLoading(false);
+}
+
+function cancelEdit() {
+  editingGoodsId = null;
+  ['goodsId','goodsName','ordDate','finDate','amount','costUnit','totPrc'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = '';
+    el.readOnly = (id === 'goodsName' || id === 'costUnit' || id === 'totPrc');
+  });
+  document.getElementById('goodsId').readOnly = false;
+  document.getElementById('btnSaveDetail').textContent = 'เพิ่มรายการ';
+  document.getElementById('btnCancelEdit').style.display = 'none';
+  document.getElementById('ordDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('statusBar').textContent = 'สถานะ : แก้ไขส่วน Detail การรับคำสั่งซื้อสินค้า';
+}
+
+async function deleteDetail(goodsId) {
+  if (!confirm(`ต้องการลบสินค้า ${goodsId} ออกจากบิลนี้?`)) return;
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/orders/${ORDER_NO}/details/${encodeURIComponent(goodsId)}`, { method: 'DELETE' });
+    const d = await res.json();
+    if (d.success) { showAlert('success', 'ลบรายการเรียบร้อย'); await loadDetails(); }
+    else showAlert('error', d.error || 'เกิดข้อผิดพลาด');
+  } catch(e) { showAlert('error', e.message); }
+  showLoading(false);
+}
+
+function goBack() { window.location.href = 'index.html'; }
+function formatDate(dt) {
+  const d = new Date(dt);
+  return d.toLocaleDateString('th-TH', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function showLoading(v) { document.getElementById('loading').classList.toggle('active', v); }
+function showAlert(type, msg) {
+  const box = document.getElementById('alertBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  if (type === 'success') setTimeout(() => { box.style.display = 'none'; }, 3000);
+}
+
+init();
+</script>
+</body>
+</html>

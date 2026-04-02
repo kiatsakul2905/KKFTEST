@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>บันทึก/แก้ไข การสั่งซื้อสินค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gb.css">
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<div class="header">
+  <h1><span class="neon-badge">KKF</span>ระบบสั่งซื้อสินค้า</h1>
+</div>
+
+<div class="container">
+  <div id="alertBox" style="display:none;"></div>
+
+  <div class="panel">
+    <div class="panel-title">การบันทึก/แก้ไข การสั่งซื้อสินค้า</div>
+    <div class="panel-body">
+      <div class="panel-status">สถานะ : เพิ่มรายการส่วน Header การรับคำสั่งซื้อสินค้า</div>
+
+      <p style="font-size:13px;color:#555;margin-bottom:16px;">เพิ่มข้อมูล Header</p>
+
+      <div class="form-row">
+        <span class="form-label">รหัสลูกค้า :</span>
+        <input type="text" id="cusId" class="form-input" placeholder="รหัสลูกค้า" maxlength="5" style="width:120px;"
+          oninput="lookupCustomer(this.value)">
+        <span class="form-label" style="min-width:60px;">ชื่อลูกค้า :</span>
+        <input type="text" id="cusName" class="form-input display" placeholder="+++...++++  Display ชื่อลูกค้ามาจาก Table Cus_name โดย show field Cus_name โดยมีรหัสลูกค้าเป็น Index" readonly style="flex:1;">
+      </div>
+
+      <div class="form-row">
+        <span class="form-label">วันที่สั่งสินค้า :</span>
+        <input type="date" id="orderDate" class="form-input" style="width:180px;">
+        <span style="font-size:12px;color:#888;">(Default เป็นวันที่ปัจจุบัน)</span>
+      </div>
+
+      <div class="btn-row" style="justify-content:center;border-top:none;margin-top:24px;">
+        <button class="btn btn-primary" onclick="saveHeader()">บันทึกและเพิ่มรายการสินค้าต่อ</button>
+        <button class="btn-cancel" onclick="window.location.href='index.html'">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+
+// Set default date = today
+const today = new Date();
+document.getElementById('orderDate').value = today.toISOString().slice(0,10);
+
+async function lookupCustomer(id) {
+  if (id.length < 1) { document.getElementById('cusName').value = ''; return; }
+  try {
+    const res = await fetch(`${API}/customers/${encodeURIComponent(id)}`);
+    const d = await res.json();
+    document.getElementById('cusName').value = d.cus_name || '';
+  } catch(e) { document.getElementById('cusName').value = ''; }
+}
+
+async function saveHeader() {
+  const cusId = document.getElementById('cusId').value.trim();
+  const cusName = document.getElementById('cusName').value.trim();
+  const orderDate = document.getElementById('orderDate').value;
+
+  if (!cusId) { showAlert('error', 'กรุณากรอกรหัสลูกค้า'); return; }
+  if (!cusName) { showAlert('error', 'ไม่พบรหัสลูกค้า กรุณาตรวจสอบ'); return; }
+  if (!orderDate) { showAlert('error', 'กรุณาระบุวันที่สั่งสินค้า'); return; }
+
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cus_id: cusId, order_date: orderDate })
+    });
+    const d = await res.json();
+    if (d.order_no) {
+      window.location.href = `order_detail.html?order_no=${d.order_no}&cus_id=${cusId}&mode=add`;
+    } else {
+      showAlert('error', d.error || 'เกิดข้อผิดพลาด');
+    }
+  } catch(e) { showAlert('error', e.message); }
+  showLoading(false);
+}
+
+function showLoading(v) { document.getElementById('loading').classList.toggle('active', v); }
+function showAlert(type, msg) {
+  const box = document.getElementById('alertBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+</script>
+</body>
+</html>

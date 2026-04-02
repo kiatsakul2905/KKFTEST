@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบสั่งซื้อสินค้า KKF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gb.css">
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<div class="header">
+  <h1>
+    <span class="neon-badge">KKF</span>
+    ระบบสั่งซื้อสินค้า
+  </h1>
+  <div style="font-size:13px;color:#888;">ฐานข้อมูล: Neon PostgreSQL</div>
+</div>
+
+<div class="container">
+
+  <!-- Alert area -->
+  <div id="alertBox" style="display:none;"></div>
+
+  <!-- หน้าจอ 1: แสดงรายการสั่งซื้อ -->
+  <div class="panel">
+    <div class="panel-title">แสดงข้อมูล การสั่งซื้อสินค้า</div>
+    <div class="panel-body">
+      <table>
+        <thead>
+          <tr>
+            <th>รหัสลูกค้า</th>
+            <th>ชื่อลูกค้า</th>
+            <th>ลำดับ</th>
+            <th style="text-align:right;">จน.ราคา</th>
+            <th style="text-align:right;">จน.ที่สั่ง</th>
+            <th colspan="2" style="text-align:center;">Action</th>
+          </tr>
+          <tr>
+            <th class="sub-header">H_ORDER.CUS_ID</th>
+            <th class="sub-header">CUS_NAME.CUS_NAME</th>
+            <th class="sub-header">H_ORDER.ORDER_NO</th>
+            <th class="sub-header" style="text-align:right;">COUNT(D_ORDER)</th>
+            <th class="sub-header" style="text-align:right;">SUM(D_ORDER.AMOUNT)</th>
+            <th class="sub-header" style="text-align:center;">แก้ไข</th>
+            <th class="sub-header" style="text-align:center;">ลบ</th>
+          </tr>
+        </thead>
+        <tbody id="orderList">
+          <tr class="empty-row"><td colspan="7">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn btn-success" onclick="goToAddHeader()">เพิ่มข้อมูลการสั่งซื้อสินค้า</button>
+        <button class="btn btn-refresh" onclick="window.location.reload()">รีเฟรช</button>
+        <button class="btn btn-exit" onclick="window.location.href='index.html'">กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '/api';
+
+async function loadOrders() {
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/orders`);
+    const data = await res.json();
+    renderOrders(data);
+  } catch(e) {
+    showAlert('error', 'ไม่สามารถโหลดข้อมูลได้: ' + e.message);
+  }
+  showLoading(false);
+}
+
+function renderOrders(rows) {
+  const tb = document.getElementById('orderList');
+  if (!rows.length) {
+    tb.innerHTML = '<tr class="empty-row"><td colspan="7">ยังไม่มีข้อมูลการสั่งซื้อ</td></tr>';
+    return;
+  }
+  let seq = 0;
+  tb.innerHTML = rows.map(r => {
+    seq++;
+    return `<tr>
+      <td>${r.cus_id}</td>
+      <td>${r.cus_name}</td>
+      <td style="text-align:center;">${r.order_no}</td>
+      <td style="text-align:right;">${Number(r.cnt).toLocaleString()}</td>
+      <td style="text-align:right;">${Number(r.amount||0).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+      <td style="text-align:center;"><a class="action-link" onclick="goToEditDetail(${r.order_no},'${r.cus_id}')">แก้ไข</a></td>
+      <td style="text-align:center;"><a class="action-link del" onclick="deleteOrder(${r.order_no})">ลบ</a></td>
+    </tr>`;
+  }).join('');
+}
+
+async function deleteOrder(orderNo) {
+  if (!confirm(`ต้องการลบ Order No. ${orderNo} ทั้งหมด (Header + Detail)?`)) return;
+  showLoading(true);
+  try {
+    const res = await fetch(`${API}/orders/${orderNo}`, { method: 'DELETE' });
+    const d = await res.json();
+    if (d.success) { showAlert('success', 'ลบข้อมูลเรียบร้อย'); loadOrders(); }
+    else showAlert('error', d.error || 'เกิดข้อผิดพลาด');
+  } catch(e) { showAlert('error', e.message); }
+  showLoading(false);
+}
+
+function goToAddHeader() { window.location.href = 'order_header.html'; }
+function goToEditDetail(orderNo, cusId) {
+  window.location.href = `order_detail.html?order_no=${orderNo}&cus_id=${cusId}&mode=edit`;
+}
+
+function showLoading(v) { document.getElementById('loading').classList.toggle('active', v); }
+function showAlert(type, msg) {
+  const box = document.getElementById('alertBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(() => { box.style.display = 'none'; }, 4000);
+}
+
+loadOrders();
+</script>
+</body>
+</html>
