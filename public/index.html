@@ -61,8 +61,7 @@
             
             <div class="menu-section logout-section">
                 <h3>4. อื่นๆ</h3>
-                <a href="https://www.google.com/?hl=th" class="menu-item logout-item" 
-                   onclick="alert('ออกจากระบบ')">
+                <a href="#" class="menu-item logout-item" onclick="logout(); return false;">
                     4.1 ออกจากระบบโปรแกรม
                 </a>
             </div>
@@ -87,6 +86,12 @@
                 console.error('ไม่สามารถโหลดข้อมูลสถิติได้:', error);
                 // ถ้ามี Error จะยังคงแสดงเลข 0 ไว้ตามเดิม
             }
+        }
+
+        // ออกจากระบบ: ล้าง cookie แล้วกลับไปหน้า login
+        async function logout() {
+            try { await fetch('/api/auth/logout', { method: 'POST' }); }
+            finally { window.location.href = '/login.html'; }
         }
 
         // สั่งให้ทำงานทันทีเมื่อเปิดหน้านี้

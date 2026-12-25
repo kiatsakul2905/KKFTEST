@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ - ระบบบริหารจัดการสินค้าคงคลัง</title>
+  <link rel="stylesheet" href="/gb.css">
+  <style>
+    .login-wrap { max-width: 360px; margin: 10vh auto; padding: 28px; border: 1px solid #ddd; border-radius: 10px; font-family: sans-serif; }
+    .login-wrap h1 { font-size: 20px; margin: 0 0 4px; }
+    .login-wrap p { color: #666; font-size: 14px; margin: 0 0 18px; }
+    .login-wrap label { display: block; font-size: 14px; margin-bottom: 6px; }
+    .login-wrap input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
+    .login-wrap button { width: 100%; margin-top: 16px; padding: 11px; font-size: 15px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+    .login-wrap button[disabled] { opacity: .6; cursor: default; }
+    .login-err { color: #dc2626; font-size: 14px; margin-top: 12px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <form class="login-wrap" id="f">
+    <h1>เข้าสู่ระบบแอดมิน</h1>
+    <p>ใส่รหัสผ่านเพื่อใช้งานระบบบริหารจัดการสินค้าคงคลัง</p>
+    <label for="pw">รหัสผ่าน</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+    <button type="submit" id="b">เข้าสู่ระบบ</button>
+    <div class="login-err" id="e"></div>
+  </form>
+  <script>
+    const f = document.getElementById('f'), b = document.getElementById('b'), e = document.getElementById('e');
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      e.textContent = ''; b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ...';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('pw').value }),
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          throw new Error(d.error || 'เข้าสู่ระบบไม่สำเร็จ');
+        }
+        window.location.href = '/index.html';
+      } catch (err) {
+        e.textContent = err.message || 'เกิดข้อผิดพลาด';
+        b.disabled = false; b.textContent = 'เข้าสู่ระบบ';
+      }
+    });
+  </script>
+</body>
+</html>
